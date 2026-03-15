@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Notifications — EventFlow</title>
+  <link rel="stylesheet" href="../css/style.css"/>
+  <style>
+    .notif-wrap { padding:3rem 0 5rem; max-width:700px; }
+    .notif-header { display:flex; align-items:center; justify-content:space-between; margin-bottom:2rem; }
+    .notif-section-label { font-size:0.72rem; font-weight:600; text-transform:uppercase; letter-spacing:0.08em; color:var(--text3); margin:1.5rem 0 0.75rem; }
+  </style>
+</head>
+<body>
+<nav>
+  <a class="nav-logo" href="../index.html">Event<span>Flow</span></a>
+  <div class="nav-links">
+    <a href="../index.html">Explore</a>
+    <a href="my-bookings.html">My Bookings</a>
+    <a href="notifications.html" class="active">Notifications</a>
+  </div>
+  <div class="nav-actions" id="nav-user"></div>
+</nav>
+
+<div class="page">
+  <div class="container notif-wrap">
+    <div class="notif-header">
+      <div>
+        <div class="section-label">Inbox</div>
+        <h1 style="font-size:2rem">Notifications</h1>
+      </div>
+      <button class="btn btn-ghost btn-sm" onclick="markAllRead()">Mark all as read</button>
+    </div>
+
+    <div id="notif-container">
+      <div class="empty-state"><div class="spinner"></div></div>
+    </div>
+  </div>
+</div>
+
+<script src="../js/app.js"></script>
+<script>
+if (!Auth.isLoggedIn()) window.location.href = '../login.html';
+
+const demoNotifs = [
+  { _id:'n1', type:'booking_confirmed', title:'Booking confirmed!',        message:'Your booking for Cloud Summit 2025 is confirmed. 2 tickets reserved.',  createdAt: new Date(Date.now()-1800000).toISOString(),  read:false },
+  { _id:'n2', type:'event_reminder',    title:'Reminder: tomorrow!',       message:'Jazz at the Rooftop starts tomorrow at 7:30 PM. Don\'t forget!',         createdAt: new Date(Date.now()-7200000).toISOString(),  read:false },
+  { _id:'n3', type:'event_update',      title:'Event updated',             message:'Tamil Street Food Festival has a new venue. Check the updated details.',  createdAt: new Date(Date.now()-86400000).toISOString(), read:false },
+  { _id:'n4', type:'spots_low',         title:'Almost full!',              message:'Cloud Summit 2025 has fewer than 10 spots remaining. Book fast.',          createdAt: new Date(Date.now()-172800000).toISOString(),read:true  },
+  { _id:'n5', type:'booking_cancelled', title:'Booking cancelled',         message:'Your booking for Startup Pitch Night has been cancelled.',                 createdAt: new Date(Date.now()-259200000).toISOString(),read:true  },
+  { _id:'n6', type:'new_event',         title:'New event near you',        message:'Half Marathon Chennai is now open for registration. Limited spots!',       createdAt: new Date(Date.now()-432000000).toISOString(),read:true  },
+];
+
+const typeIconMap = {
+  booking_confirmed: { icon:'✓', label:'Booking' },
+  event_reminder:    { icon:'⏰', label:'Reminder' },
+  event_update:      { icon:'📝', label:'Update' },
+  spots_low:         { icon:'⚡', label:'Alert' },
+  booking_cancelled: { icon:'✕', label:'Cancelled' },
+  new_event:         { icon:'✦', label:'New event' },
+};
+
+let notifs = [];
+
+async function loadNotifs() {
+  try {
+    const data = await API.get('/notifications');
+    notifs = data.notifications || data || [];
+  } catch {
+    notifs = demoNotifs;
+  }
+  render();
+}
+
+function render() {
+  const container = document.getElementById('notif-container');
+  if (!notifs.length) {
+    container.innerHTML = `<div class="empty-state"><div class="icon">🔔</div><h3>All clear</h3><p>No notifications yet. Book an event to get started.</p></div>`;
+    return;
+  }
+
+  const unread = notifs.filter(n => !n.read);
+  const read   = notifs.filter(n =>  n.read);
+
+  let html = '';
+
+  if (unread.length) {
+    html += `<div class="notif-section-label">New · ${unread.length}</div>`;
+    html += renderItems(unread);
+  }
+  if (read.length) {
+    html += `<div class="notif-section-label">Earlier</div>`;
+    html += renderItems(read);
+  }
+
+  container.innerHTML = html;
+}
+
+function renderItems(items) {
+  return `<div style="background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);overflow:hidden;padding:0 1.25rem">`
+    + items.map(n => {
+        const meta = typeIconMap[n.type] || { icon:'🔔', label:'Notification' };
+        const cls  = n.read ? 'notif-read' : 'notif-unread';
+        return `
+          <div class="notif-item ${cls}" style="cursor:pointer" onclick="markRead('${n._id}')">
+            <div class="notif-icon">${meta.icon}</div>
+            <div class="notif-body">
+              <div class="notif-text"><strong>${n.title}</strong></div>
+              <div class="notif-text" style="margin-top:0.15rem">${n.message}</div>
+              <div class="notif-time">${timeAgo(n.createdAt)}</div>
+            </div>
+            ${!n.read ? '<span class="notif-dot" style="margin-top:6px;flex-shrink:0"></span>' : ''}
+          </div>`;
+      }).join('')
+    + '</div>';
+}
+
+function markRead(id) {
+  const n = notifs.find(x => x._id === id);
+  if (n && !n.read) {
+    n.read = true;
+    render();
+    API.patch('/notifications/' + id + '/read').catch(()=>{});
+  }
+}
+
+function markAllRead() {
+  notifs.forEach(n => n.read = true);
+  render();
+  API.post('/notifications/mark-all-read').catch(()=>{});
+  toast('All notifications marked as read', 'info');
+}
+
+loadNotifs();
+</script>
+</body>
+</html>

@@ -1,0 +1,37 @@
+global:
+  scrape_interval:     15s
+  evaluation_interval: 15s
+  external_labels:
+    environment: production
+    project:     eventflow
+
+# Alerting rules (point to Alertmanager if configured)
+# alerting:
+#   alertmanagers:
+#     - static_configs:
+#         - targets: ['alertmanager:9093']
+
+scrape_configs:
+
+  # ── EventFlow API ──────────────────────────────────────────────────────────
+  - job_name: eventflow-api
+    static_configs:
+      - targets: ['backend:5000']
+    metrics_path: /metrics
+    scrape_interval: 15s
+
+  # ── Prometheus self-monitoring ─────────────────────────────────────────────
+  - job_name: prometheus
+    static_configs:
+      - targets: ['localhost:9090']
+
+  # ── Node Exporter (host metrics) ──────────────────────────────────────────
+  # Uncomment if you add node-exporter to compose
+  # - job_name: node-exporter
+  #   static_configs:
+  #     - targets: ['node-exporter:9100']
+
+  # ── MongoDB Exporter ───────────────────────────────────────────────────────
+  # - job_name: mongodb
+  #   static_configs:
+  #     - targets: ['mongodb-exporter:9216']

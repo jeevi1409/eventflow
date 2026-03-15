@@ -1,0 +1,262 @@
+name: EventFlow CI/CD (AWS)
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main]
+
+env:
+  AWS_REGION:       ap-south-1
+  ECR_BACKEND:      ${{ secrets.ECR_BACKEND_URL }}
+  ECR_FRONTEND:     ${{ secrets.ECR_FRONTEND_URL }}
+  EKS_CLUSTER_PROD: eventflow-cluster
+  EKS_CLUSTER_STG:  eventflow-cluster-staging
+
+concurrency:
+  group:  ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+
+  # ── 1. LINT ────────────────────────────────────────────────────────────────
+  lint:
+    name: Lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+
+      - run: npm ci
+        working-directory: backend
+
+      - run: npm run lint
+        working-directory: backend
+
+  # ── 2. TEST ────────────────────────────────────────────────────────────────
+  test:
+    name: Test
+    runs-on: ubuntu-latest
+    needs: lint
+
+    services:
+      mongodb:
+        image: mongo:7.0
+        ports: ["27017:27017"]
+        options: >-
+          --health-cmd "mongosh --eval 'db.adminCommand(\"ping\")'"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+
+      - run: npm ci
+        working-directory: backend
+
+      - name: Run tests
+        working-directory: backend
+        env:
+          NODE_ENV:   test
+          MONGO_URI:  mongodb://localhost:27017/eventflow_test
+          JWT_SECRET: test_secret_key_for_ci
+          PORT:       5000
+        run: npm test
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: coverage-report
+          path: backend/coverage/
+
+  # ── 3. BUILD & PUSH TO ECR ────────────────────────────────────────────────
+  build:
+    name: Build & Push to ECR
+    runs-on: ubuntu-latest
+    needs: test
+    if: github.event_name == 'push'
+    permissions:
+      id-token: write   # required for OIDC auth
+      contents: read
+
+    outputs:
+      sha_short: ${{ steps.vars.outputs.sha_short }}
+      image_tag: ${{ steps.vars.outputs.image_tag }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set image tag
+        id: vars
+        run: |
+          SHA=$(git rev-parse --short HEAD)
+          echo "sha_short=${SHA}"   >> $GITHUB_OUTPUT
+          echo "image_tag=sha-${SHA}" >> $GITHUB_OUTPUT
+
+      - name: Configure AWS credentials via OIDC
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume:    ${{ secrets.AWS_ROLE_TO_ASSUME }}
+          aws-region:        ${{ env.AWS_REGION }}
+          role-session-name: github-actions-eventflow
+
+      - name: Login to Amazon ECR
+        id: ecr-login
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      # Build & push backend
+      - name: Build and push backend
+        uses: docker/build-push-action@v5
+        with:
+          context:   ./backend
+          file:      ./backend/Dockerfile
+          target:    production
+          push:      true
+          tags: |
+            ${{ env.ECR_BACKEND }}:sha-${{ steps.vars.outputs.sha_short }}
+            ${{ env.ECR_BACKEND }}:${{ github.ref == 'refs/heads/main' && 'latest' || 'develop' }}
+          cache-from: type=gha
+          cache-to:   type=gha,mode=max
+
+      # Build & push frontend
+      - name: Build and push frontend
+        uses: docker/build-push-action@v5
+        with:
+          context: ./frontend
+          file:    ./frontend/Dockerfile
+          push:    true
+          tags: |
+            ${{ env.ECR_FRONTEND }}:sha-${{ steps.vars.outputs.sha_short }}
+            ${{ env.ECR_FRONTEND }}:${{ github.ref == 'refs/heads/main' && 'latest' || 'develop' }}
+          cache-from: type=gha
+          cache-to:   type=gha,mode=max
+
+  # ── 4. DEPLOY TO STAGING ──────────────────────────────────────────────────
+  deploy-staging:
+    name: Deploy — Staging
+    runs-on: ubuntu-latest
+    needs: build
+    if: github.ref == 'refs/heads/develop'
+    permissions:
+      id-token: write
+      contents: read
+    environment:
+      name: staging
+      url:  https://staging.eventflow.example.com
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure AWS credentials via OIDC
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume:    ${{ secrets.AWS_ROLE_TO_ASSUME }}
+          aws-region:        ${{ env.AWS_REGION }}
+          role-session-name: github-actions-deploy-staging
+
+      - name: Get kubeconfig for staging cluster
+        run: |
+          aws eks update-kubeconfig \
+            --region ${{ env.AWS_REGION }} \
+            --name ${{ env.EKS_CLUSTER_STG }}
+
+      - name: Substitute image tags
+        run: |
+          TAG=sha-${{ needs.build.outputs.sha_short }}
+          sed -i "s|IMAGE_BACKEND_TAG|${TAG}|g"  k8s/backend/deployment.yaml
+          sed -i "s|IMAGE_FRONTEND_TAG|${TAG}|g" k8s/frontend/deployment.yaml
+          # Point to ECR
+          sed -i "s|ghcr.io/YOUR_ORG/eventflow-backend|${{ env.ECR_BACKEND }}|g"  k8s/backend/deployment.yaml
+          sed -i "s|ghcr.io/YOUR_ORG/eventflow-frontend|${{ env.ECR_FRONTEND }}|g" k8s/frontend/deployment.yaml
+
+      - name: Apply manifests to staging
+        run: |
+          kubectl apply -f k8s/namespace.yaml
+          kubectl apply -f k8s/configmap.yaml
+          kubectl apply -f k8s/backend/
+          kubectl apply -f k8s/frontend/
+          kubectl apply -f k8s/ingress.yaml
+
+      - name: Wait for rollout
+        run: |
+          kubectl rollout status deployment/eventflow-backend  -n eventflow --timeout=180s
+          kubectl rollout status deployment/eventflow-frontend -n eventflow --timeout=180s
+
+  # ── 5. DEPLOY TO PRODUCTION ───────────────────────────────────────────────
+  deploy-production:
+    name: Deploy — Production
+    runs-on: ubuntu-latest
+    needs: build
+    if: github.ref == 'refs/heads/main'
+    permissions:
+      id-token: write
+      contents: read
+    environment:
+      name: production
+      url:  https://eventflow.example.com
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure AWS credentials via OIDC
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume:    ${{ secrets.AWS_ROLE_TO_ASSUME }}
+          aws-region:        ${{ env.AWS_REGION }}
+          role-session-name: github-actions-deploy-prod
+
+      - name: Get kubeconfig for production cluster
+        run: |
+          aws eks update-kubeconfig \
+            --region ${{ env.AWS_REGION }} \
+            --name ${{ env.EKS_CLUSTER_PROD }}
+
+      - name: Substitute image tags
+        run: |
+          TAG=sha-${{ needs.build.outputs.sha_short }}
+          sed -i "s|IMAGE_BACKEND_TAG|${TAG}|g"  k8s/backend/deployment.yaml
+          sed -i "s|IMAGE_FRONTEND_TAG|${TAG}|g" k8s/frontend/deployment.yaml
+          sed -i "s|ghcr.io/YOUR_ORG/eventflow-backend|${{ env.ECR_BACKEND }}|g"  k8s/backend/deployment.yaml
+          sed -i "s|ghcr.io/YOUR_ORG/eventflow-frontend|${{ env.ECR_FRONTEND }}|g" k8s/frontend/deployment.yaml
+
+      - name: Apply manifests to production
+        run: |
+          kubectl apply -f k8s/namespace.yaml
+          kubectl apply -f k8s/configmap.yaml
+          kubectl apply -f k8s/backend/
+          kubectl apply -f k8s/frontend/
+          kubectl apply -f k8s/ingress.yaml
+
+      - name: Wait for zero-downtime rollout
+        run: |
+          kubectl rollout status deployment/eventflow-backend  -n eventflow --timeout=300s
+          kubectl rollout status deployment/eventflow-frontend -n eventflow --timeout=300s
+
+      - name: Verify deployment
+        run: |
+          kubectl get pods     -n eventflow
+          kubectl get services -n eventflow
+          kubectl get ingress  -n eventflow
+          echo "✅ Production deployment complete — image tag: sha-${{ needs.build.outputs.sha_short }}"
+
+      - name: Auto-rollback on failure
+        if: failure()
+        run: |
+          echo "❌ Deploy failed — rolling back"
+          kubectl rollout undo deployment/eventflow-backend  -n eventflow
+          kubectl rollout undo deployment/eventflow-frontend -n eventflow

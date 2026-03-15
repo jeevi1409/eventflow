@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>My Bookings — EventFlow</title>
+  <link rel="stylesheet" href="../css/style.css"/>
+  <style>
+    .bookings-wrap { padding: 3rem 0 5rem; }
+    .booking-row {
+      display: flex; align-items: center; gap: 1.25rem;
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 1.1rem 1.25rem;
+      margin-bottom: 0.75rem; transition: var(--transition);
+    }
+    .booking-row:hover { border-color: var(--border2); }
+    .booking-emoji {
+      width: 52px; height: 52px; border-radius: var(--radius-sm);
+      background: var(--bg3); display: flex; align-items: center; justify-content: center;
+      font-size: 1.5rem; flex-shrink: 0;
+    }
+    .booking-info { flex: 1; }
+    .booking-title { font-family: var(--font-display); font-weight: 700; font-size: 0.95rem; margin-bottom: 0.25rem; }
+    .booking-meta { font-size: 0.78rem; color: var(--text2); display: flex; gap: 1rem; flex-wrap: wrap; }
+    .booking-right { display: flex; flex-direction: column; align-items: flex-end; gap: 0.4rem; }
+    .ticket-count { font-size: 0.75rem; color: var(--text3); }
+    .tab-row { display: flex; gap: 0.25rem; margin-bottom: 1.75rem; border-bottom: 1px solid var(--border); }
+    .tab-btn {
+      padding: 0.6rem 1.1rem; background: none; border: none;
+      color: var(--text2); font-family: var(--font-body); font-size: 0.875rem;
+      cursor: pointer; border-bottom: 2px solid transparent;
+      margin-bottom: -1px; transition: var(--transition);
+    }
+    .tab-btn.active { color: var(--accent2); border-bottom-color: var(--accent); }
+    .tab-btn:hover:not(.active) { color: var(--text); }
+  </style>
+</head>
+<body>
+<nav>
+  <a class="nav-logo" href="../index.html">Event<span>Flow</span></a>
+  <div class="nav-links">
+    <a href="../index.html">Explore</a>
+    <a href="my-bookings.html" class="active">My Bookings</a>
+    <a href="notifications.html">Notifications</a>
+  </div>
+  <div class="nav-actions" id="nav-user"></div>
+</nav>
+
+<div class="page">
+  <div class="container bookings-wrap">
+    <div style="margin-bottom:2rem">
+      <div class="section-label">Account</div>
+      <h1 style="font-size:2rem">My Bookings</h1>
+    </div>
+
+    <div class="tab-row">
+      <button class="tab-btn active" onclick="switchTab(this,'upcoming')">Upcoming</button>
+      <button class="tab-btn" onclick="switchTab(this,'past')">Past</button>
+      <button class="tab-btn" onclick="switchTab(this,'cancelled')">Cancelled</button>
+    </div>
+
+    <div id="bookings-list">
+      <div class="empty-state"><div class="spinner"></div></div>
+    </div>
+  </div>
+</div>
+
+<!-- Cancel modal -->
+<div class="modal-overlay" id="cancel-modal">
+  <div class="modal">
+    <div class="modal-header">
+      <span class="modal-title">Cancel booking?</span>
+      <button class="modal-close" onclick="closeModal('cancel-modal')">✕</button>
+    </div>
+    <p style="color:var(--text2);font-size:0.875rem;margin-bottom:1.5rem">
+      Are you sure you want to cancel <strong id="cancel-event-name"></strong>? Refunds are processed within 5–7 business days.
+    </p>
+    <div style="display:flex;gap:0.75rem;justify-content:flex-end">
+      <button class="btn btn-ghost" onclick="closeModal('cancel-modal')">Keep booking</button>
+      <button class="btn btn-danger" onclick="confirmCancel()">Yes, cancel</button>
+    </div>
+  </div>
+</div>
+
+<script src="../js/app.js"></script>
+<script>
+if (!Auth.isLoggedIn()) window.location.href = '../login.html';
+
+const emojiMap = { tech:'💻', music:'🎵', food:'🍜', sports:'⚽', art:'🎨' };
+let allBookings = [];
+let activeTab = 'upcoming';
+let cancelId = null;
+
+const demoBookings = [
+  { _id:'b1', event:{ _id:'1', title:'Cloud Summit 2025',        category:'tech',   date:'2025-09-14T09:00:00', location:'Chennai Trade Center', price:1499 }, tickets:2, status:'confirmed', bookedAt:'2025-07-10T12:00:00' },
+  { _id:'b2', event:{ _id:'2', title:'Jazz at the Rooftop',      category:'music',  date:'2025-08-22T19:30:00', location:'The Rooftop Lounge',    price:699  }, tickets:1, status:'confirmed', bookedAt:'2025-07-08T09:30:00' },
+  { _id:'b3', event:{ _id:'3', title:'Tamil Street Food Festival',category:'food',   date:'2025-02-15T11:00:00', location:'Marina Beach',          price:0    }, tickets:3, status:'attended',  bookedAt:'2025-01-20T14:00:00' },
+  { _id:'b4', event:{ _id:'4', title:'Startup Pitch Night',      category:'tech',   date:'2025-03-05T18:00:00', location:'TIDEL Park',            price:299  }, tickets:1, status:'cancelled', bookedAt:'2025-02-28T10:00:00' },
+];
+
+async function loadBookings() {
+  try {
+    const data = await API.get('/bookings/my');
+    allBookings = data.bookings || data || [];
+  } catch {
+    allBookings = demoBookings;
+  }
+  renderTab(activeTab);
+}
+
+function getTabBookings(tab) {
+  const now = Date.now();
+  return allBookings.filter(b => {
+    const eventDate = new Date(b.event.date).getTime();
+    if (tab === 'upcoming')  return b.status !== 'cancelled' && eventDate > now;
+    if (tab === 'past')      return b.status !== 'cancelled' && eventDate <= now;
+    if (tab === 'cancelled') return b.status === 'cancelled';
+    return true;
+  });
+}
+
+function renderTab(tab) {
+  const items = getTabBookings(tab);
+  const list  = document.getElementById('bookings-list');
+  if (!items.length) {
+    list.innerHTML = `<div class="empty-state"><div class="icon">📭</div><h3>No ${tab} bookings</h3><p>Your ${tab} bookings will appear here.</p></div>`;
+    return;
+  }
+  const now = Date.now();
+  list.innerHTML = items.map(b => {
+    const ev = b.event;
+    const emoji = emojiMap[ev.category] || '📅';
+    const upcoming = new Date(ev.date).getTime() > now;
+    const total = (ev.price || 0) * b.tickets;
+    const statusBadge = {
+      confirmed: '<span class="badge badge-green">Confirmed</span>',
+      attended:  '<span class="badge badge-accent">Attended</span>',
+      cancelled: '<span class="badge badge-red">Cancelled</span>',
+    }[b.status] || '';
+    return `
+      <div class="booking-row">
+        <div class="booking-emoji">${emoji}</div>
+        <div class="booking-info">
+          <div class="booking-title">${ev.title}</div>
+          <div class="booking-meta">
+            <span>📅 ${formatDateTime(ev.date)}</span>
+            <span>📍 ${ev.location}</span>
+            <span>Booked ${timeAgo(b.bookedAt)}</span>
+          </div>
+        </div>
+        <div class="booking-right">
+          ${statusBadge}
+          <div style="font-family:var(--font-display);font-weight:700;font-size:0.95rem">${total===0?'Free':'₹'+total}</div>
+          <div class="ticket-count">${b.tickets} ticket${b.tickets>1?'s':''}</div>
+          ${upcoming && b.status==='confirmed' ? `<button class="btn btn-ghost btn-sm" onclick="openCancelModal('${b._id}','${ev.title}')">Cancel</button>` : ''}
+        </div>
+      </div>`;
+  }).join('');
+}
+
+function switchTab(el, tab) {
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  el.classList.add('active');
+  activeTab = tab;
+  renderTab(tab);
+}
+
+function openCancelModal(id, name) {
+  cancelId = id;
+  document.getElementById('cancel-event-name').textContent = name;
+  openModal('cancel-modal');
+}
+
+async function confirmCancel() {
+  try {
+    await API.delete('/bookings/' + cancelId);
+  } catch {}
+  const b = allBookings.find(x => x._id === cancelId);
+  if (b) b.status = 'cancelled';
+  closeModal('cancel-modal');
+  renderTab(activeTab);
+  toast('Booking cancelled', 'info');
+}
+
+loadBookings();
+</script>
+</body>
+</html>

@@ -1,0 +1,122 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name:      eventflow-backend
+  namespace: eventflow
+  labels:
+    app:     eventflow-backend
+    tier:    api
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: eventflow-backend
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge:       1
+      maxUnavailable: 0      # zero-downtime
+  template:
+    metadata:
+      labels:
+        app:     eventflow-backend
+        tier:    api
+        version: "IMAGE_BACKEND_TAG"
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port:   "5000"
+        prometheus.io/path:   "/metrics"
+    spec:
+      terminationGracePeriodSeconds: 30
+      containers:
+        - name:  eventflow-backend
+          image: ghcr.io/YOUR_ORG/eventflow-backend:IMAGE_BACKEND_TAG
+          imagePullPolicy: Always
+          ports:
+            - containerPort: 5000
+              name:          http
+
+          # Env from ConfigMap
+          envFrom:
+            - configMapRef:
+                name: eventflow-config
+            - secretRef:
+                name: eventflow-secrets
+
+          # Resource limits
+          resources:
+            requests:
+              cpu:    "100m"
+              memory: "256Mi"
+            limits:
+              cpu:    "500m"
+              memory: "512Mi"
+
+          # Liveness — restart if app is hung
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 5000
+            initialDelaySeconds: 15
+            periodSeconds:       20
+            failureThreshold:    3
+
+          # Readiness — remove from load balancer until ready
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 5000
+            initialDelaySeconds: 10
+            periodSeconds:       10
+            failureThreshold:    3
+
+          # Graceful shutdown
+          lifecycle:
+            preStop:
+              exec:
+                command: ["sh", "-c", "sleep 5"]
+
+      # Only schedule on non-spot nodes in production
+      # nodeSelector:
+      #   cloud.google.com/gke-nodepool: standard-pool
+
+---
+# ── Horizontal Pod Autoscaler ─────────────────────────────────────────────────
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name:      eventflow-backend-hpa
+  namespace: eventflow
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind:       Deployment
+    name:       eventflow-backend
+  minReplicas: 2
+  maxReplicas: 8
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type:               Utilization
+          averageUtilization: 70
+    - type: Resource
+      resource:
+        name: memory
+        target:
+          type:               Utilization
+          averageUtilization: 80
+
+---
+# ── Pod Disruption Budget — always keep 1 replica up during node drains ───────
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name:      eventflow-backend-pdb
+  namespace: eventflow
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app: eventflow-backend

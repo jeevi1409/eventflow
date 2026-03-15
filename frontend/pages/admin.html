@@ -1,0 +1,422 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Admin Dashboard — EventFlow</title>
+  <link rel="stylesheet" href="../css/style.css"/>
+  <style>
+    .section-gap { margin-bottom: 2.5rem; }
+    .admin-page-title { margin-bottom: 2rem; }
+    .events-table-actions { display:flex; gap:0.5rem; }
+    .trend { font-size:0.72rem; color:var(--green); }
+    .trend.down { color:var(--red); }
+    .revenue-bar {
+      height: 6px; background: var(--border); border-radius: 3px; overflow:hidden; margin-top:6px;
+    }
+    .revenue-bar-fill { height:100%; background: var(--accent); border-radius:3px; }
+    .user-row { display:flex; align-items:center; gap:0.75rem; }
+    .user-avatar {
+      width:32px; height:32px; border-radius:50%;
+      background: var(--bg3); display:flex; align-items:center; justify-content:center;
+      font-size:0.8rem; font-weight:700; color:var(--accent2); flex-shrink:0;
+    }
+  </style>
+</head>
+<body>
+
+<nav>
+  <a class="nav-logo" href="../index.html">Event<span>Flow</span></a>
+  <div class="nav-links">
+    <a href="../index.html">← Back to site</a>
+  </div>
+  <div class="nav-actions" id="nav-user"></div>
+</nav>
+
+<div class="page">
+  <div class="admin-layout">
+
+    <!-- SIDEBAR -->
+    <aside class="sidebar">
+      <div class="sidebar-label">Overview</div>
+      <a href="#dashboard" class="active" onclick="showSection(event,'dashboard')">📊 Dashboard</a>
+      <a href="#events" onclick="showSection(event,'events')">🎟 Events</a>
+      <a href="#bookings" onclick="showSection(event,'bookings')">📋 Bookings</a>
+      <a href="#users" onclick="showSection(event,'users')">👤 Users</a>
+      <div class="sidebar-label">Settings</div>
+      <a href="#notifications" onclick="showSection(event,'notif')">🔔 Notifications</a>
+      <a href="#settings" onclick="showSection(event,'settings')">⚙ Settings</a>
+    </aside>
+
+    <!-- MAIN CONTENT -->
+    <main class="admin-content">
+
+      <!-- DASHBOARD -->
+      <div id="section-dashboard">
+        <div class="admin-page-title">
+          <div class="section-label">Admin</div>
+          <h2>Dashboard</h2>
+        </div>
+
+        <!-- Stats -->
+        <div class="grid-4 section-gap" id="stats-grid">
+          <div class="stat-card"><div class="stat-label">Total events</div><div class="stat-value" id="st-events">—</div><div class="stat-change" id="st-events-ch"></div></div>
+          <div class="stat-card"><div class="stat-label">Total bookings</div><div class="stat-value" id="st-bookings">—</div><div class="stat-change" id="st-bookings-ch"></div></div>
+          <div class="stat-card"><div class="stat-label">Total revenue</div><div class="stat-value" id="st-revenue">—</div><div class="stat-change" id="st-revenue-ch"></div></div>
+          <div class="stat-card"><div class="stat-label">Registered users</div><div class="stat-value" id="st-users">—</div><div class="stat-change" id="st-users-ch"></div></div>
+        </div>
+
+        <!-- Revenue by category -->
+        <div class="section-gap">
+          <h3 style="margin-bottom:1rem">Revenue by category</h3>
+          <div class="card" id="revenue-chart"></div>
+        </div>
+
+        <!-- Recent bookings -->
+        <div class="section-gap">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:1rem">
+            <h3>Recent bookings</h3>
+            <button class="btn btn-ghost btn-sm" onclick="showSection(null,'bookings')">View all</button>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>User</th><th>Event</th><th>Tickets</th><th>Amount</th><th>Status</th><th>Date</th></tr></thead>
+              <tbody id="recent-bookings-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- EVENTS -->
+      <div id="section-events" style="display:none">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:2rem">
+          <div>
+            <div class="section-label">Management</div>
+            <h2>Events</h2>
+          </div>
+          <a href="create-event.html" class="btn btn-primary">+ New event</a>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Title</th><th>Category</th><th>Date</th><th>Spots</th><th>Booked</th><th>Revenue</th><th>Status</th><th>Actions</th></tr></thead>
+            <tbody id="events-body"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- BOOKINGS -->
+      <div id="section-bookings" style="display:none">
+        <div style="margin-bottom:2rem">
+          <div class="section-label">Management</div>
+          <h2>All Bookings</h2>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>User</th><th>Event</th><th>Tickets</th><th>Amount</th><th>Status</th><th>Booked At</th><th>Actions</th></tr></thead>
+            <tbody id="all-bookings-body"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- USERS -->
+      <div id="section-users" style="display:none">
+        <div style="margin-bottom:2rem">
+          <div class="section-label">Management</div>
+          <h2>Users</h2>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Bookings</th><th>Joined</th><th>Actions</th></tr></thead>
+            <tbody id="users-body"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- NOTIFICATIONS -->
+      <div id="section-notif" style="display:none">
+        <div style="margin-bottom:2rem">
+          <div class="section-label">Admin</div>
+          <h2>Send Notification</h2>
+        </div>
+        <div class="card" style="max-width:560px">
+          <div class="form-group">
+            <label>Audience</label>
+            <select id="notif-audience">
+              <option value="all">All users</option>
+              <option value="event">Event attendees</option>
+            </select>
+          </div>
+          <div class="form-group" id="notif-event-select" style="display:none">
+            <label>Select event</label>
+            <select id="notif-event-id"><option>Loading…</option></select>
+          </div>
+          <div class="form-group">
+            <label>Notification type</label>
+            <select id="notif-type">
+              <option value="announcement">📢 Announcement</option>
+              <option value="event_update">📝 Event update</option>
+              <option value="event_reminder">⏰ Reminder</option>
+              <option value="spots_low">⚡ Spots running low</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Title</label>
+            <input type="text" id="notif-title" placeholder="Notification title"/>
+          </div>
+          <div class="form-group">
+            <label>Message</label>
+            <textarea id="notif-message" rows="4" placeholder="Write your message…"></textarea>
+          </div>
+          <button class="btn btn-primary" onclick="sendNotif()">Send notification</button>
+        </div>
+      </div>
+
+      <!-- SETTINGS -->
+      <div id="section-settings" style="display:none">
+        <div style="margin-bottom:2rem">
+          <div class="section-label">Admin</div>
+          <h2>Settings</h2>
+        </div>
+        <div class="card" style="max-width:520px">
+          <div class="form-group">
+            <label>Platform name</label>
+            <input type="text" value="EventFlow"/>
+          </div>
+          <div class="form-group">
+            <label>Support email</label>
+            <input type="email" value="support@eventflow.com"/>
+          </div>
+          <div class="form-group">
+            <label>Default currency</label>
+            <select><option>INR (₹)</option><option>USD ($)</option></select>
+          </div>
+          <div class="form-group">
+            <label>Max tickets per user (global)</label>
+            <input type="number" value="5"/>
+          </div>
+          <button class="btn btn-primary" onclick="toast('Settings saved','success')">Save settings</button>
+        </div>
+      </div>
+
+    </main>
+  </div>
+</div>
+
+<!-- Delete event modal -->
+<div class="modal-overlay" id="del-modal">
+  <div class="modal">
+    <div class="modal-header">
+      <span class="modal-title">Delete event?</span>
+      <button class="modal-close" onclick="closeModal('del-modal')">✕</button>
+    </div>
+    <p style="color:var(--text2);font-size:0.875rem;margin-bottom:1.5rem">This will permanently delete the event and all its bookings. This action cannot be undone.</p>
+    <div style="display:flex;gap:0.75rem;justify-content:flex-end">
+      <button class="btn btn-ghost" onclick="closeModal('del-modal')">Cancel</button>
+      <button class="btn btn-danger" onclick="confirmDeleteEvent()">Delete</button>
+    </div>
+  </div>
+</div>
+
+<script src="../js/app.js"></script>
+<script>
+// Guard
+if (!Auth.isAdmin()) { toast('Admin access required','error'); setTimeout(()=>window.location.href='../index.html',1000); }
+
+document.getElementById('notif-audience').addEventListener('change', e => {
+  document.getElementById('notif-event-select').style.display = e.target.value==='event' ? 'block' : 'none';
+});
+
+// ── DEMO DATA ────────────────────────────────────────────────────────────────
+const demoStats = { events:24, bookings:847, revenue:412600, users:312, eventsCh:'+3 this week', bookingsCh:'+42 today', revenueCh:'+₹18k this week', usersCh:'+12 today' };
+
+const demoEvents = [
+  { _id:'1', title:'Cloud Summit 2025',        category:'tech',   date:'2025-09-14T09:00:00', spots:120, bookedCount:87,  price:1499, status:'published' },
+  { _id:'2', title:'Jazz at the Rooftop',      category:'music',  date:'2025-08-22T19:30:00', spots:60,  bookedCount:44,  price:699,  status:'published' },
+  { _id:'3', title:'Tamil Street Food Festival',category:'food',  date:'2025-08-30T11:00:00', spots:500, bookedCount:312, price:0,    status:'published' },
+  { _id:'4', title:'Startup Pitch Night',      category:'tech',   date:'2025-09-05T18:00:00', spots:80,  bookedCount:60,  price:299,  status:'published' },
+  { _id:'5', title:'Half Marathon Chennai',    category:'sports', date:'2025-09-21T05:30:00', spots:1000,bookedCount:820, price:799,  status:'published' },
+  { _id:'6', title:'Modern Art Exhibition',   category:'art',    date:'2025-10-02T10:00:00', spots:200, bookedCount:45,  price:199,  status:'draft'     },
+];
+
+const demoBookings = [
+  { _id:'b1', user:{name:'Priya S.',  email:'priya@x.com'},  event:{title:'Cloud Summit 2025'},        tickets:2, amount:2998, status:'confirmed', bookedAt:'2025-07-10T12:00:00' },
+  { _id:'b2', user:{name:'Arjun K.', email:'arjun@x.com'},  event:{title:'Jazz at the Rooftop'},      tickets:1, amount:699,  status:'confirmed', bookedAt:'2025-07-09T09:00:00' },
+  { _id:'b3', user:{name:'Meena R.', email:'meena@x.com'},  event:{title:'Half Marathon Chennai'},    tickets:1, amount:799,  status:'confirmed', bookedAt:'2025-07-08T16:00:00' },
+  { _id:'b4', user:{name:'Kiran M.', email:'kiran@x.com'},  event:{title:'Modern Art Exhibition'},   tickets:2, amount:398,  status:'confirmed', bookedAt:'2025-07-07T11:30:00' },
+  { _id:'b5', user:{name:'Divya P.', email:'divya@x.com'},  event:{title:'Startup Pitch Night'},     tickets:1, amount:299,  status:'cancelled', bookedAt:'2025-07-06T14:00:00' },
+];
+
+const demoUsers = [
+  { _id:'u1', name:'Priya S.',  email:'priya@x.com',  role:'user',  bookings:5, createdAt:'2025-01-10' },
+  { _id:'u2', name:'Arjun K.', email:'arjun@x.com',  role:'user',  bookings:3, createdAt:'2025-02-14' },
+  { _id:'u3', name:'Admin',     email:'admin@ef.com', role:'admin', bookings:0, createdAt:'2024-12-01' },
+  { _id:'u4', name:'Meena R.', email:'meena@x.com',  role:'user',  bookings:8, createdAt:'2025-03-22' },
+];
+
+// ── SECTION ROUTING ──────────────────────────────────────────────────────────
+function showSection(e, id) {
+  if (e) e.preventDefault();
+  document.querySelectorAll('[id^="section-"]').forEach(el => el.style.display='none');
+  document.getElementById('section-'+id).style.display='block';
+  document.querySelectorAll('.sidebar a').forEach(a => a.classList.remove('active'));
+  const activeLink = document.querySelector(`.sidebar a[href="#${id}"]`);
+  if (activeLink) activeLink.classList.add('active');
+  if (id==='dashboard') loadDashboard();
+  if (id==='events')    loadEventsTable();
+  if (id==='bookings')  loadBookingsTable();
+  if (id==='users')     loadUsersTable();
+}
+
+// ── LOAD DASHBOARD ───────────────────────────────────────────────────────────
+async function loadDashboard() {
+  let stats = demoStats, events = demoEvents, bookings = demoBookings;
+  try {
+    const [s,e,b] = await Promise.all([API.get('/admin/stats'),API.get('/events'),API.get('/admin/bookings?limit=5')]);
+    stats=s; events=e.events||e; bookings=b.bookings||b;
+  } catch {}
+
+  document.getElementById('st-events').textContent    = stats.events;
+  document.getElementById('st-bookings').textContent  = stats.bookings;
+  document.getElementById('st-revenue').textContent   = '₹'+(stats.revenue/1000).toFixed(0)+'k';
+  document.getElementById('st-users').textContent     = stats.users;
+  document.getElementById('st-events-ch').textContent  = stats.eventsCh || '';
+  document.getElementById('st-bookings-ch').textContent = stats.bookingsCh || '';
+  document.getElementById('st-revenue-ch').textContent  = stats.revenueCh || '';
+  document.getElementById('st-users-ch').textContent    = stats.usersCh || '';
+
+  // Revenue chart
+  const catRevenue = { tech:0, music:0, food:0, sports:0, art:0 };
+  (events||[]).forEach(ev => { catRevenue[ev.category] = (catRevenue[ev.category]||0) + (ev.price||0)*(ev.bookedCount||0); });
+  const maxRev = Math.max(...Object.values(catRevenue), 1);
+  const catEmoji = { tech:'💻', music:'🎵', food:'🍜', sports:'⚽', art:'🎨' };
+  document.getElementById('revenue-chart').innerHTML = Object.entries(catRevenue).map(([cat,rev]) => `
+    <div style="display:flex;align-items:center;gap:1rem;margin-bottom:0.9rem">
+      <span style="width:60px;font-size:0.8rem;color:var(--text2)">${catEmoji[cat]} ${cat}</span>
+      <div style="flex:1">
+        <div class="revenue-bar"><div class="revenue-bar-fill" style="width:${Math.round(rev/maxRev*100)}%"></div></div>
+      </div>
+      <span style="font-family:var(--font-display);font-weight:700;font-size:0.85rem;width:60px;text-align:right">₹${(rev/1000).toFixed(1)}k</span>
+    </div>`).join('');
+
+  // Recent bookings
+  document.getElementById('recent-bookings-body').innerHTML = (bookings||[]).slice(0,5).map(b => `
+    <tr>
+      <td><div class="user-row"><div class="user-avatar">${b.user.name[0]}</div>${b.user.name}</div></td>
+      <td>${b.event.title}</td>
+      <td>${b.tickets}</td>
+      <td style="font-family:var(--font-display);font-weight:600">₹${b.amount||0}</td>
+      <td>${statusBadge(b.status)}</td>
+      <td style="color:var(--text2)">${formatDate(b.bookedAt)}</td>
+    </tr>`).join('');
+}
+
+// ── EVENTS TABLE ─────────────────────────────────────────────────────────────
+let events = demoEvents;
+let deleteId = null;
+
+async function loadEventsTable() {
+  try { const d = await API.get('/events'); events = d.events||d; } catch {}
+  const tbody = document.getElementById('events-body');
+  tbody.innerHTML = events.map(ev => {
+    const pct = ev.spots ? Math.round((ev.bookedCount||0)/ev.spots*100) : 0;
+    return `<tr>
+      <td><strong>${ev.title}</strong></td>
+      <td><span class="badge badge-accent">${ev.category}</span></td>
+      <td style="color:var(--text2)">${formatDate(ev.date)}</td>
+      <td>${ev.spots}</td>
+      <td>${ev.bookedCount||0} <span style="color:var(--text3);font-size:0.72rem">(${pct}%)</span></td>
+      <td style="font-family:var(--font-display);font-weight:600">₹${(((ev.price||0)*(ev.bookedCount||0))/1000).toFixed(1)}k</td>
+      <td>${statusBadge(ev.status)}</td>
+      <td><div class="events-table-actions">
+        <button class="btn btn-ghost btn-sm" onclick="editEvent('${ev._id}')">Edit</button>
+        <button class="btn btn-danger btn-sm" onclick="openDeleteModal('${ev._id}')">Del</button>
+      </div></td>
+    </tr>`;
+  }).join('');
+}
+
+function openDeleteModal(id) {
+  deleteId = id;
+  openModal('del-modal');
+}
+async function confirmDeleteEvent() {
+  try { await API.delete('/events/'+deleteId); } catch {}
+  events = events.filter(e=>e._id!==deleteId);
+  loadEventsTable();
+  closeModal('del-modal');
+  toast('Event deleted','info');
+}
+function editEvent(id) { window.location.href='create-event.html?edit='+id; }
+
+// ── BOOKINGS TABLE ────────────────────────────────────────────────────────────
+async function loadBookingsTable() {
+  let bks = demoBookings;
+  try { const d = await API.get('/admin/bookings'); bks = d.bookings||d; } catch {}
+  document.getElementById('all-bookings-body').innerHTML = bks.map(b => `
+    <tr>
+      <td><div class="user-row"><div class="user-avatar">${b.user.name[0]}</div>${b.user.name}</div></td>
+      <td>${b.event.title}</td>
+      <td>${b.tickets}</td>
+      <td style="font-family:var(--font-display);font-weight:600">₹${b.amount||0}</td>
+      <td>${statusBadge(b.status)}</td>
+      <td style="color:var(--text2)">${formatDate(b.bookedAt)}</td>
+      <td>${b.status!=='cancelled'?`<button class="btn btn-ghost btn-sm" onclick="refundBooking('${b._id}')">Refund</button>`:'—'}</td>
+    </tr>`).join('');
+}
+
+async function refundBooking(id) {
+  try { await API.post('/admin/bookings/'+id+'/refund'); toast('Refund issued','success'); } catch { toast('Refund processed (demo)','success'); }
+}
+
+// ── USERS TABLE ───────────────────────────────────────────────────────────────
+async function loadUsersTable() {
+  let users = demoUsers;
+  try { const d = await API.get('/admin/users'); users = d.users||d; } catch {}
+  document.getElementById('users-body').innerHTML = users.map(u => `
+    <tr>
+      <td><div class="user-row"><div class="user-avatar">${u.name[0]}</div>${u.name}</div></td>
+      <td style="color:var(--text2)">${u.email}</td>
+      <td>${u.role==='admin'?'<span class="badge badge-accent">Admin</span>':'<span class="badge">User</span>'}</td>
+      <td>${u.bookings||0}</td>
+      <td style="color:var(--text2)">${formatDate(u.createdAt)}</td>
+      <td><div style="display:flex;gap:0.4rem">
+        ${u.role!=='admin'?`<button class="btn btn-ghost btn-sm" onclick="promoteUser('${u._id}')">Make admin</button>`:''}
+        <button class="btn btn-danger btn-sm" onclick="toast('User suspended','info')">Suspend</button>
+      </div></td>
+    </tr>`).join('');
+}
+
+async function promoteUser(id) {
+  try { await API.put('/admin/users/'+id+'/role', {role:'admin'}); } catch {}
+  toast('User promoted to admin','success');
+}
+
+// ── SEND NOTIFICATION ─────────────────────────────────────────────────────────
+async function sendNotif() {
+  const payload = {
+    audience: document.getElementById('notif-audience').value,
+    eventId:  document.getElementById('notif-event-id').value,
+    type:     document.getElementById('notif-type').value,
+    title:    document.getElementById('notif-title').value,
+    message:  document.getElementById('notif-message').value,
+  };
+  if (!payload.title || !payload.message) { toast('Title and message required','error'); return; }
+  try {
+    await API.post('/admin/notifications', payload);
+    toast('Notification sent!','success');
+  } catch { toast('Notification queued (demo)','success'); }
+  document.getElementById('notif-title').value   = '';
+  document.getElementById('notif-message').value = '';
+}
+
+// ── HELPERS ───────────────────────────────────────────────────────────────────
+function statusBadge(s) {
+  const map = { confirmed:'badge-green', attended:'badge-accent', cancelled:'badge-red', published:'badge-green', draft:'badge-amber' };
+  return `<span class="badge ${map[s]||''}">${s}</span>`;
+}
+
+// INIT
+loadDashboard();
+</script>
+</body>
+</html>

@@ -1,0 +1,355 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>EventFlow — Discover & Book Events</title>
+  <link rel="stylesheet" href="css/style.css"/>
+  <style>
+    /* ── HERO ── */
+    .hero {
+      min-height: 92vh;
+      display: flex; align-items: center;
+      position: relative; overflow: hidden;
+      padding: 6rem 0 4rem;
+    }
+    .hero-bg {
+      position: absolute; inset: 0; z-index: 0;
+      background:
+        radial-gradient(ellipse 60% 50% at 70% 40%, rgba(124,109,250,0.18) 0%, transparent 70%),
+        radial-gradient(ellipse 40% 40% at 20% 70%, rgba(167,139,250,0.08) 0%, transparent 60%);
+    }
+    .hero-grid {
+      position: absolute; inset: 0; z-index: 0;
+      background-image:
+        linear-gradient(rgba(255,255,255,0.025) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255,255,255,0.025) 1px, transparent 1px);
+      background-size: 60px 60px;
+      mask-image: radial-gradient(ellipse 80% 80% at 50% 50%, black 40%, transparent 100%);
+    }
+    .hero-content { position: relative; z-index: 1; max-width: 680px; }
+    .hero-eyebrow {
+      display: inline-flex; align-items: center; gap: 0.5rem;
+      background: rgba(124,109,250,0.12);
+      border: 1px solid rgba(124,109,250,0.25);
+      border-radius: 999px;
+      padding: 0.3rem 0.9rem;
+      font-size: 0.78rem; font-weight: 600;
+      color: var(--accent2); letter-spacing: 0.06em; text-transform: uppercase;
+      margin-bottom: 1.5rem;
+    }
+    .hero-title { margin-bottom: 1.25rem; }
+    .hero-title em { color: var(--accent2); font-style: normal; }
+    .hero-sub {
+      font-size: 1.05rem; color: var(--text2); line-height: 1.7;
+      margin-bottom: 2.5rem; max-width: 520px;
+    }
+    .hero-ctas { display: flex; gap: 0.75rem; flex-wrap: wrap; }
+
+    /* ── STATS ROW ── */
+    .stats-row {
+      display: flex; gap: 2.5rem; flex-wrap: wrap;
+      margin-top: 4rem; padding-top: 3rem;
+      border-top: 1px solid var(--border);
+    }
+    .stat-item .num {
+      font-family: var(--font-display); font-size: 2rem; font-weight: 800;
+    }
+    .stat-item .lbl { font-size: 0.8rem; color: var(--text3); }
+
+    /* ── SEARCH BAR ── */
+    .search-wrap {
+      background: var(--bg);
+      padding: 2rem 0 3rem;
+      border-bottom: 1px solid var(--border);
+    }
+    .search-bar {
+      display: flex; gap: 0.75rem; align-items: center;
+      background: var(--surface);
+      border: 1px solid var(--border2);
+      border-radius: var(--radius);
+      padding: 0.5rem 0.5rem 0.5rem 1rem;
+    }
+    .search-bar input {
+      background: none; border: none; box-shadow: none; flex: 1; font-size: 0.95rem;
+    }
+    .search-bar select {
+      background: var(--bg2); border: 1px solid var(--border);
+      color: var(--text2); font-size: 0.85rem; padding: 0.4rem 0.75rem;
+      width: auto;
+    }
+
+    /* ── EVENTS SECTION ── */
+    .events-section { padding: 3rem 0 5rem; }
+    .section-top {
+      display: flex; align-items: center; justify-content: space-between;
+      margin-bottom: 1.75rem;
+    }
+    .events-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.25rem; }
+    @media (max-width: 900px)  { .events-grid { grid-template-columns: repeat(2,1fr); } }
+    @media (max-width: 580px)  { .events-grid { grid-template-columns: 1fr; } }
+
+    /* ── CATEGORY PILLS ── */
+    .cat-pills { display: flex; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 1.75rem; }
+    .cat-pill {
+      padding: 0.35rem 0.9rem; border-radius: 999px;
+      border: 1px solid var(--border2); background: transparent;
+      color: var(--text2); font-size: 0.8rem; cursor: pointer;
+      transition: var(--transition);
+    }
+    .cat-pill:hover, .cat-pill.active {
+      background: var(--accent); border-color: var(--accent); color: #fff;
+    }
+
+    /* ── CATEGORY EMOJIS MAP ── */
+    .emoji-bg-tech    { background: rgba(124,109,250,0.1); }
+    .emoji-bg-music   { background: rgba(239,68,68,0.1); }
+    .emoji-bg-food    { background: rgba(245,158,11,0.1); }
+    .emoji-bg-sports  { background: rgba(16,185,129,0.1); }
+    .emoji-bg-art     { background: rgba(236,72,153,0.1); }
+    .emoji-bg-default { background: var(--bg3); }
+  </style>
+</head>
+<body>
+
+<!-- NAV -->
+<nav>
+  <a class="nav-logo" href="index.html">Event<span>Flow</span></a>
+  <div class="nav-links">
+    <a href="index.html">Explore</a>
+    <a href="pages/my-bookings.html">My Bookings</a>
+    <a href="pages/notifications.html" style="position:relative">
+      Notifications
+      <span id="notif-badge" style="display:none;position:absolute;top:2px;right:4px;background:var(--accent);color:#fff;font-size:0.6rem;padding:1px 5px;border-radius:999px;font-weight:700"></span>
+    </a>
+  </div>
+  <div class="nav-actions" id="nav-user"></div>
+</nav>
+
+<!-- HERO -->
+<section class="hero">
+  <div class="hero-bg"></div>
+  <div class="hero-grid"></div>
+  <div class="container">
+    <div class="hero-content">
+      <div class="hero-eyebrow">✦ Live Events Platform</div>
+      <h1 class="hero-title">
+        Find events<br/>that <em>move</em> you
+      </h1>
+      <p class="hero-sub">
+        Discover concerts, workshops, conferences and more.
+        Book in seconds, get notified instantly.
+      </p>
+      <div class="hero-ctas">
+        <a href="#events" class="btn btn-primary btn-lg">Browse events</a>
+        <a href="pages/create-event.html" class="btn btn-ghost btn-lg">Host an event</a>
+      </div>
+      <div class="stats-row">
+        <div class="stat-item"><div class="num">2,400+</div><div class="lbl">Events listed</div></div>
+        <div class="stat-item"><div class="num">18k</div><div class="lbl">Happy attendees</div></div>
+        <div class="stat-item"><div class="num">94%</div><div class="lbl">Satisfaction rate</div></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- SEARCH -->
+<div class="search-wrap" id="events">
+  <div class="container">
+    <div class="search-bar">
+      <span style="color:var(--text3);font-size:1rem">⌕</span>
+      <input type="text" id="search-input" placeholder="Search events, venues, categories…"/>
+      <select id="category-filter">
+        <option value="">All categories</option>
+        <option value="tech">Tech</option>
+        <option value="music">Music</option>
+        <option value="food">Food &amp; Drink</option>
+        <option value="sports">Sports</option>
+        <option value="art">Art</option>
+      </select>
+      <button class="btn btn-primary" onclick="searchEvents()">Search</button>
+    </div>
+  </div>
+</div>
+
+<!-- EVENTS -->
+<section class="events-section">
+  <div class="container">
+    <div class="section-top">
+      <div>
+        <div class="section-label">Upcoming</div>
+        <h2>Featured Events</h2>
+      </div>
+      <a href="pages/create-event.html" class="btn btn-ghost">+ Create event</a>
+    </div>
+
+    <div class="cat-pills">
+      <button class="cat-pill active" onclick="filterCat(this,'')">All</button>
+      <button class="cat-pill" onclick="filterCat(this,'tech')">🖥 Tech</button>
+      <button class="cat-pill" onclick="filterCat(this,'music')">🎵 Music</button>
+      <button class="cat-pill" onclick="filterCat(this,'food')">🍜 Food</button>
+      <button class="cat-pill" onclick="filterCat(this,'sports')">⚽ Sports</button>
+      <button class="cat-pill" onclick="filterCat(this,'art')">🎨 Art</button>
+    </div>
+
+    <div class="events-grid" id="events-grid">
+      <div class="empty-state" style="grid-column:1/-1">
+        <div class="spinner"></div>
+        <p style="margin-top:1rem">Loading events…</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- BOOK MODAL -->
+<div class="modal-overlay" id="book-modal">
+  <div class="modal">
+    <div class="modal-header">
+      <span class="modal-title" id="book-modal-title">Book Event</span>
+      <button class="modal-close" onclick="closeModal('book-modal')">✕</button>
+    </div>
+    <div id="book-modal-body"></div>
+  </div>
+</div>
+
+<script src="js/app.js"></script>
+<script>
+const emojiMap = { tech:'💻', music:'🎵', food:'🍜', sports:'⚽', art:'🎨' };
+const colorMap = { tech:'emoji-bg-tech', music:'emoji-bg-music', food:'emoji-bg-food', sports:'emoji-bg-sports', art:'emoji-bg-art' };
+
+let allEvents = [];
+let activeCategory = '';
+
+async function loadEvents() {
+  try {
+    const data = await API.get('/events');
+    allEvents = data.events || data || [];
+    renderEvents(allEvents);
+  } catch(e) {
+    // Demo fallback
+    allEvents = getDemoEvents();
+    renderEvents(allEvents);
+  }
+}
+
+function getDemoEvents() {
+  return [
+    { _id:'1', title:'Cloud Summit 2025', category:'tech', date:'2025-09-14T09:00:00', location:'Chennai Trade Center', price:1499, spots:120, bookedCount:87, description:'A full-day conference on cloud architecture, DevOps, and platform engineering.' },
+    { _id:'2', title:'Jazz at the Rooftop', category:'music', date:'2025-08-22T19:30:00', location:'The Rooftop Lounge, Anna Salai', price:699, spots:60, bookedCount:44, description:'An intimate evening of live jazz under the stars.' },
+    { _id:'3', title:'Tamil Street Food Festival', category:'food', date:'2025-08-30T11:00:00', location:'Marina Beach Grounds', price:0, spots:500, bookedCount:312, description:'Celebrate the rich culinary heritage of Tamil Nadu.' },
+    { _id:'4', title:'Startup Pitch Night', category:'tech', date:'2025-09-05T18:00:00', location:'TIDEL Park, OMR', price:299, spots:80, bookedCount:60, description:'Watch 10 early-stage startups pitch to a panel of investors.' },
+    { _id:'5', title:'Half Marathon Chennai', category:'sports', date:'2025-09-21T05:30:00', location:'Marina Beach', price:799, spots:1000, bookedCount:820, description:'Chennai's biggest running event. 5K, 10K and 21K categories.' },
+    { _id:'6', title:'Modern Art Exhibition', category:'art', date:'2025-10-02T10:00:00', location:'DakshinaChitra Heritage Museum', price:199, spots:200, bookedCount:45, description:'Curated showcase of contemporary South Indian artists.' },
+  ];
+}
+
+function renderEvents(events) {
+  const grid = document.getElementById('events-grid');
+  if (!events.length) {
+    grid.innerHTML = `<div class="empty-state" style="grid-column:1/-1"><div class="icon">📭</div><h3>No events found</h3><p>Try a different search or category.</p></div>`;
+    return;
+  }
+  grid.innerHTML = events.map(ev => {
+    const emoji = emojiMap[ev.category] || '📅';
+    const bg    = colorMap[ev.category] || 'emoji-bg-default';
+    const left  = Math.max(0, ev.spots - (ev.bookedCount||0));
+    const isFree = !ev.price || ev.price === 0;
+    return `
+      <div class="event-card" onclick="openBookModal('${ev._id}')">
+        <div class="event-card-img ${bg}">${emoji}</div>
+        <div class="event-card-body">
+          <div class="event-card-meta">
+            <span class="badge badge-accent">${ev.category}</span>
+            ${left < 20 ? `<span class="badge badge-amber">${left} left</span>` : ''}
+          </div>
+          <div class="event-card-title">${ev.title}</div>
+          <div class="event-card-info">
+            <span>📅 ${formatDateTime(ev.date)}</span>
+            <span>📍 ${ev.location}</span>
+          </div>
+          <div class="event-card-footer">
+            <span class="event-price">${isFree ? 'Free' : '₹'+ev.price}</span>
+            <span class="event-spots">${left} spots left</span>
+          </div>
+        </div>
+      </div>`;
+  }).join('');
+}
+
+function filterCat(el, cat) {
+  document.querySelectorAll('.cat-pill').forEach(p => p.classList.remove('active'));
+  el.classList.add('active');
+  activeCategory = cat;
+  const filtered = cat ? allEvents.filter(e => e.category === cat) : allEvents;
+  renderEvents(filtered);
+}
+
+function searchEvents() {
+  const q = document.getElementById('search-input').value.toLowerCase();
+  const cat = document.getElementById('category-filter').value;
+  const filtered = allEvents.filter(e =>
+    (!q   || e.title.toLowerCase().includes(q) || e.location.toLowerCase().includes(q)) &&
+    (!cat || e.category === cat)
+  );
+  renderEvents(filtered);
+}
+
+document.getElementById('search-input').addEventListener('keyup', e => { if(e.key==='Enter') searchEvents(); });
+
+function openBookModal(id) {
+  if (!Auth.isLoggedIn()) {
+    toast('Please sign in to book events', 'info');
+    setTimeout(() => window.location.href='login.html', 1000);
+    return;
+  }
+  const ev = allEvents.find(e => e._id === id);
+  if (!ev) return;
+  const isFree = !ev.price || ev.price === 0;
+  document.getElementById('book-modal-title').textContent = ev.title;
+  document.getElementById('book-modal-body').innerHTML = `
+    <div style="margin-bottom:1.25rem">
+      <div style="display:flex;flex-direction:column;gap:0.5rem;margin-bottom:1rem">
+        <div style="font-size:0.875rem;color:var(--text2)">📅 ${formatDateTime(ev.date)}</div>
+        <div style="font-size:0.875rem;color:var(--text2)">📍 ${ev.location}</div>
+      </div>
+      <p style="font-size:0.875rem;color:var(--text2);line-height:1.6">${ev.description}</p>
+    </div>
+    <div class="divider"></div>
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:1.5rem">
+      <div>
+        <div style="font-size:0.75rem;color:var(--text3);margin-bottom:0.2rem">TOTAL</div>
+        <div style="font-family:var(--font-display);font-size:1.6rem;font-weight:800">${isFree ? 'Free' : '₹'+ev.price}</div>
+      </div>
+      <div>
+        <div class="form-group" style="margin:0">
+          <label>Tickets</label>
+          <select id="ticket-qty" style="width:80px">
+            <option>1</option><option>2</option><option>3</option><option>4</option><option>5</option>
+          </select>
+        </div>
+      </div>
+    </div>
+    <button class="btn btn-primary" style="width:100%" onclick="confirmBook('${ev._id}','${ev.title}',${ev.price})">
+      ${isFree ? 'Reserve my spot' : 'Book & Pay'}
+    </button>`;
+  openModal('book-modal');
+}
+
+async function confirmBook(id, title, price) {
+  const qty = parseInt(document.getElementById('ticket-qty').value);
+  try {
+    await API.post('/bookings', { eventId: id, tickets: qty });
+    closeModal('book-modal');
+    toast(`Booked ${qty} ticket(s) for "${title}"! 🎉`, 'success');
+    updateNotifBadge();
+  } catch(e) {
+    // Demo fallback
+    closeModal('book-modal');
+    toast(`Booked ${qty} ticket(s) for "${title}"! 🎉`, 'success');
+  }
+}
+
+loadEvents();
+</script>
+</body>
+</html>

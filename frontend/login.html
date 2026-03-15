@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Sign In — EventFlow</title>
+  <link rel="stylesheet" href="css/style.css"/>
+  <style>
+    body { display:flex; align-items:center; justify-content:center; min-height:100vh; }
+    .auth-wrap {
+      width:100%; max-width:420px; padding:1rem;
+    }
+    .auth-card {
+      background:var(--surface);
+      border:1px solid var(--border2);
+      border-radius:var(--radius-lg);
+      padding:2.5rem;
+    }
+    .auth-logo {
+      font-family:var(--font-display); font-size:1.5rem; font-weight:800;
+      margin-bottom:0.5rem;
+    }
+    .auth-logo span { color:var(--accent2); }
+    .auth-sub { color:var(--text2); font-size:0.875rem; margin-bottom:2rem; }
+    .auth-footer { text-align:center; margin-top:1.25rem; font-size:0.85rem; color:var(--text2); }
+    .auth-footer a { color:var(--accent2); text-decoration:none; }
+    .divider-text {
+      display:flex; align-items:center; gap:1rem;
+      color:var(--text3); font-size:0.78rem; margin:1.25rem 0;
+    }
+    .divider-text::before, .divider-text::after {
+      content:''; flex:1; height:1px; background:var(--border);
+    }
+    .bg-glow {
+      position:fixed; pointer-events:none;
+      width:600px; height:600px; border-radius:50%;
+      background:radial-gradient(circle, rgba(124,109,250,0.1) 0%, transparent 70%);
+      top:-100px; right:-100px; z-index:-1;
+    }
+  </style>
+</head>
+<body>
+<div class="bg-glow"></div>
+
+<div class="auth-wrap">
+  <div class="auth-card">
+    <div class="auth-logo">Event<span>Flow</span></div>
+    <p class="auth-sub">Welcome back — sign in to continue</p>
+
+    <form id="login-form" onsubmit="handleLogin(event)">
+      <div class="form-group">
+        <label>Email address</label>
+        <input type="email" id="email" placeholder="you@example.com" required autocomplete="email"/>
+      </div>
+      <div class="form-group">
+        <label>Password</label>
+        <input type="password" id="password" placeholder="••••••••" required autocomplete="current-password"/>
+      </div>
+
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:1.25rem">
+        <label style="display:flex;align-items:center;gap:0.5rem;text-transform:none;letter-spacing:0;font-size:0.8rem;color:var(--text2);cursor:pointer">
+          <input type="checkbox" id="remember" style="width:auto;accent-color:var(--accent)"/> Remember me
+        </label>
+        <a href="#" style="font-size:0.8rem;color:var(--accent2);text-decoration:none">Forgot password?</a>
+      </div>
+
+      <button class="btn btn-primary" style="width:100%;" type="submit" id="login-btn">
+        Sign in
+      </button>
+    </form>
+
+    <div class="divider-text">or continue with</div>
+
+    <div class="grid-2" style="gap:0.6rem">
+      <button class="btn btn-ghost" onclick="demoLogin('user')">Demo User</button>
+      <button class="btn btn-ghost" onclick="demoLogin('admin')">Demo Admin</button>
+    </div>
+
+    <div class="auth-footer">
+      Don't have an account? <a href="register.html">Create one free</a>
+    </div>
+  </div>
+</div>
+
+<script src="js/app.js"></script>
+<script>
+if (Auth.isLoggedIn()) window.location.href = 'index.html';
+
+async function handleLogin(e) {
+  e.preventDefault();
+  const btn = document.getElementById('login-btn');
+  btn.innerHTML = '<span class="spinner"></span> Signing in…';
+  btn.disabled = true;
+
+  const email    = document.getElementById('email').value;
+  const password = document.getElementById('password').value;
+
+  try {
+    const res = await API.post('/auth/login', { email, password });
+    Auth.save(res.token, res.user);
+    toast('Welcome back, ' + res.user.name + '!', 'success');
+    setTimeout(() => window.location.href = 'index.html', 800);
+  } catch(err) {
+    toast(err.message || 'Invalid credentials', 'error');
+    btn.innerHTML = 'Sign in';
+    btn.disabled = false;
+  }
+}
+
+function demoLogin(role) {
+  const creds = role === 'admin'
+    ? { email:'admin@eventflow.com', password:'Admin@123' }
+    : { email:'user@eventflow.com',  password:'User@123'  };
+  document.getElementById('email').value    = creds.email;
+  document.getElementById('password').value = creds.password;
+
+  // Mock response for demo
+  const mockUser = role === 'admin'
+    ? { _id:'a1', name:'Admin User', email:creds.email, role:'admin' }
+    : { _id:'u1', name:'Demo User',  email:creds.email, role:'user'  };
+  Auth.save('demo-token-'+role, mockUser);
+  toast('Logged in as ' + mockUser.name, 'success');
+  setTimeout(() => window.location.href = 'index.html', 600);
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,16 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name:      eventflow-backend-svc
+  namespace: eventflow
+  labels:
+    app: eventflow-backend
+spec:
+  selector:
+    app: eventflow-backend
+  type: ClusterIP
+  ports:
+    - name:       http
+      port:       80
+      targetPort: 5000
+      protocol:   TCP

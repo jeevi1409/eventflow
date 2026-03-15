@@ -1,0 +1,26 @@
+# Copy this to terraform.tfvars — NEVER commit terraform.tfvars to git
+
+aws_region   = "ap-south-1"
+project_name = "eventflow"
+environment  = "production"
+
+# Networking
+vpc_cidr             = "10.0.0.0/16"
+private_subnet_cidrs = ["10.0.1.0/24", "10.0.2.0/24", "10.0.3.0/24"]
+public_subnet_cidrs  = ["10.0.101.0/24", "10.0.102.0/24", "10.0.103.0/24"]
+
+# EKS
+cluster_version    = "1.29"
+node_instance_type = "t3.medium"
+node_min_size      = 1
+node_max_size      = 5
+node_desired_size  = 2
+
+# ECR
+ecr_image_retention_count = 10
+
+# DocumentDB
+docdb_instance_class  = "db.t3.medium"
+docdb_instance_count  = 1
+docdb_master_username = "eventflow_admin"
+docdb_master_password = "REPLACE_WITH_STRONG_PASSWORD_MIN_8_CHARS"

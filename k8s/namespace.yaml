@@ -1,0 +1,7 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: eventflow
+  labels:
+    app.kubernetes.io/name:       eventflow
+    app.kubernetes.io/managed-by: kubectl

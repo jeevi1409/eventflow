@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Create Account — EventFlow</title>
+  <link rel="stylesheet" href="css/style.css"/>
+  <style>
+    body { display:flex; align-items:center; justify-content:center; min-height:100vh; padding:2rem 1rem; }
+    .auth-wrap { width:100%; max-width:440px; }
+    .auth-card { background:var(--surface); border:1px solid var(--border2); border-radius:var(--radius-lg); padding:2.5rem; }
+    .auth-logo { font-family:var(--font-display); font-size:1.5rem; font-weight:800; margin-bottom:0.5rem; }
+    .auth-logo span { color:var(--accent2); }
+    .auth-sub { color:var(--text2); font-size:0.875rem; margin-bottom:2rem; }
+    .auth-footer { text-align:center; margin-top:1.25rem; font-size:0.85rem; color:var(--text2); }
+    .auth-footer a { color:var(--accent2); text-decoration:none; }
+    .strength-bar { height:3px; background:var(--border); border-radius:2px; margin-top:0.4rem; overflow:hidden; }
+    .strength-fill { height:100%; border-radius:2px; transition:all 0.3s; }
+    .bg-glow { position:fixed; pointer-events:none; width:600px; height:600px; border-radius:50%; background:radial-gradient(circle, rgba(124,109,250,0.08) 0%, transparent 70%); bottom:-200px; left:-200px; z-index:-1; }
+  </style>
+</head>
+<body>
+<div class="bg-glow"></div>
+
+<div class="auth-wrap">
+  <div class="auth-card">
+    <div class="auth-logo">Event<span>Flow</span></div>
+    <p class="auth-sub">Create your free account in seconds</p>
+
+    <form id="register-form" onsubmit="handleRegister(event)">
+      <div class="form-group">
+        <label>Full name</label>
+        <input type="text" id="name" placeholder="Ravi Kumar" required autocomplete="name"/>
+      </div>
+
+      <div class="form-group">
+        <label>Email address</label>
+        <input type="email" id="email" placeholder="you@example.com" required autocomplete="email"/>
+      </div>
+
+      <div class="form-group">
+        <label>Phone number <span style="color:var(--text3);font-weight:400;text-transform:none;letter-spacing:0">(optional)</span></label>
+        <input type="tel" id="phone" placeholder="+91 98765 43210" autocomplete="tel"/>
+      </div>
+
+      <div class="form-group">
+        <label>Password</label>
+        <input type="password" id="password" placeholder="Min. 8 characters" required autocomplete="new-password" oninput="checkStrength(this.value)"/>
+        <div class="strength-bar"><div class="strength-fill" id="strength-fill"></div></div>
+      </div>
+
+      <div class="form-group">
+        <label>Confirm password</label>
+        <input type="password" id="confirm" placeholder="Re-enter password" required autocomplete="new-password"/>
+      </div>
+
+      <div style="margin-bottom:1.25rem">
+        <label style="display:flex;align-items:flex-start;gap:0.5rem;text-transform:none;letter-spacing:0;font-size:0.82rem;color:var(--text2);cursor:pointer;line-height:1.5">
+          <input type="checkbox" id="agree" style="width:auto;margin-top:2px;accent-color:var(--accent)" required/>
+          I agree to the <a href="#" style="color:var(--accent2)">Terms of Service</a> and <a href="#" style="color:var(--accent2)">Privacy Policy</a>
+        </label>
+      </div>
+
+      <button class="btn btn-primary" style="width:100%" type="submit" id="register-btn">
+        Create account
+      </button>
+    </form>
+
+    <div class="auth-footer">
+      Already have an account? <a href="login.html">Sign in</a>
+    </div>
+  </div>
+</div>
+
+<script src="js/app.js"></script>
+<script>
+if (Auth.isLoggedIn()) window.location.href = 'index.html';
+
+function checkStrength(val) {
+  const fill = document.getElementById('strength-fill');
+  let score = 0;
+  if (val.length >= 8) score++;
+  if (/[A-Z]/.test(val)) score++;
+  if (/[0-9]/.test(val)) score++;
+  if (/[^A-Za-z0-9]/.test(val)) score++;
+  const widths = ['0%','25%','50%','75%','100%'];
+  const colors = ['','#ef4444','#f59e0b','#3b82f6','#10b981'];
+  fill.style.width = widths[score];
+  fill.style.background = colors[score];
+}
+
+async function handleRegister(e) {
+  e.preventDefault();
+  const pwd  = document.getElementById('password').value;
+  const conf = document.getElementById('confirm').value;
+  if (pwd !== conf) { toast('Passwords do not match', 'error'); return; }
+  if (pwd.length < 8) { toast('Password must be at least 8 characters', 'error'); return; }
+
+  const btn = document.getElementById('register-btn');
+  btn.innerHTML = '<span class="spinner"></span> Creating account…';
+  btn.disabled = true;
+
+  try {
+    const res = await API.post('/auth/register', {
+      name:  document.getElementById('name').value,
+      email: document.getElementById('email').value,
+      phone: document.getElementById('phone').value,
+      password: pwd,
+    });
+    Auth.save(res.token, res.user);
+    toast('Account created! Welcome 🎉', 'success');
+    setTimeout(() => window.location.href = 'index.html', 800);
+  } catch(err) {
+    toast(err.message || 'Registration failed', 'error');
+    btn.innerHTML = 'Create account';
+    btn.disabled = false;
+  }
+}
+</script>
+</body>
+</html>

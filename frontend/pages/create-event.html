@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Create Event — EventFlow</title>
+  <link rel="stylesheet" href="../css/style.css"/>
+  <style>
+    .create-layout { display:grid; grid-template-columns:1fr 340px; gap:2rem; padding:3rem 0 5rem; align-items:start; }
+    @media(max-width:860px) { .create-layout { grid-template-columns:1fr; } }
+    .form-section { background:var(--surface); border:1px solid var(--border); border-radius:var(--radius-lg); padding:2rem; margin-bottom:1.25rem; }
+    .form-section-title { font-family:var(--font-display); font-size:1rem; font-weight:700; margin-bottom:1.25rem; display:flex; align-items:center; gap:0.5rem; }
+    .preview-card { background:var(--surface); border:1px solid var(--border2); border-radius:var(--radius-lg); overflow:hidden; position:sticky; top:80px; }
+    .preview-hero { height:160px; display:flex; align-items:center; justify-content:center; font-size:3rem; background:var(--bg3); }
+    .preview-body { padding:1.25rem; }
+    .preview-title { font-family:var(--font-display); font-weight:700; font-size:1.1rem; margin-bottom:0.5rem; color:var(--text3); }
+    .preview-meta { font-size:0.8rem; color:var(--text3); display:flex; flex-direction:column; gap:0.25rem; }
+    .char-counter { font-size:0.72rem; color:var(--text3); text-align:right; margin-top:0.25rem; }
+    .price-free-toggle { display:flex; align-items:center; gap:0.6rem; margin-bottom:0.75rem; }
+    .price-free-toggle label { font-size:0.875rem; color:var(--text2); text-transform:none; letter-spacing:0; cursor:pointer; }
+  </style>
+</head>
+<body>
+
+<nav>
+  <a class="nav-logo" href="../index.html">Event<span>Flow</span></a>
+  <div class="nav-links">
+    <a href="../index.html">Explore</a>
+    <a href="my-bookings.html">My Bookings</a>
+    <a href="notifications.html">Notifications</a>
+  </div>
+  <div class="nav-actions" id="nav-user"></div>
+</nav>
+
+<div class="page">
+  <div class="container">
+    <div style="padding-top:2rem;margin-bottom:0.5rem">
+      <div class="section-label">Host</div>
+      <h1 style="font-size:2rem">Create an event</h1>
+      <p style="color:var(--text2);margin-top:0.4rem">Fill in the details and publish your event in minutes.</p>
+    </div>
+
+    <div class="create-layout">
+      <!-- FORM -->
+      <div>
+        <!-- Basic Info -->
+        <div class="form-section">
+          <div class="form-section-title">📝 Basic Information</div>
+          <div class="form-group">
+            <label>Event title *</label>
+            <input type="text" id="ev-title" placeholder="e.g. Cloud Summit 2025" maxlength="80" oninput="updatePreview()"/>
+            <div class="char-counter" id="title-count">0 / 80</div>
+          </div>
+          <div class="form-group">
+            <label>Category *</label>
+            <select id="ev-category" onchange="updatePreview()">
+              <option value="">Select category</option>
+              <option value="tech">🖥 Tech</option>
+              <option value="music">🎵 Music</option>
+              <option value="food">🍜 Food &amp; Drink</option>
+              <option value="sports">⚽ Sports</option>
+              <option value="art">🎨 Art</option>
+              <option value="other">📌 Other</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Description *</label>
+            <textarea id="ev-desc" placeholder="Describe your event…what to expect, who it's for, what's included." rows="5" maxlength="1000" oninput="descCount()"></textarea>
+            <div class="char-counter" id="desc-count">0 / 1000</div>
+          </div>
+        </div>
+
+        <!-- Date & Location -->
+        <div class="form-section">
+          <div class="form-section-title">📅 Date &amp; Location</div>
+          <div class="grid-2" style="gap:1rem">
+            <div class="form-group" style="margin:0">
+              <label>Start date &amp; time *</label>
+              <input type="datetime-local" id="ev-date" onchange="updatePreview()"/>
+            </div>
+            <div class="form-group" style="margin:0">
+              <label>End time</label>
+              <input type="datetime-local" id="ev-end"/>
+            </div>
+          </div>
+          <div class="form-group" style="margin-top:1rem">
+            <label>Venue / location *</label>
+            <input type="text" id="ev-location" placeholder="e.g. Chennai Trade Center, Hall B" oninput="updatePreview()"/>
+          </div>
+          <div class="form-group">
+            <label>Full address</label>
+            <input type="text" id="ev-address" placeholder="Street, City, State, PIN"/>
+          </div>
+        </div>
+
+        <!-- Tickets -->
+        <div class="form-section">
+          <div class="form-section-title">🎟 Tickets &amp; Capacity</div>
+          <div class="price-free-toggle">
+            <input type="checkbox" id="ev-free" onchange="toggleFree()" style="width:auto;accent-color:var(--accent)"/>
+            <label for="ev-free">This is a free event</label>
+          </div>
+          <div class="grid-2" style="gap:1rem">
+            <div class="form-group" style="margin:0">
+              <label>Ticket price (₹) *</label>
+              <input type="number" id="ev-price" placeholder="0" min="0" oninput="updatePreview()"/>
+            </div>
+            <div class="form-group" style="margin:0">
+              <label>Total spots *</label>
+              <input type="number" id="ev-spots" placeholder="100" min="1"/>
+            </div>
+          </div>
+          <div class="form-group" style="margin-top:1rem">
+            <label>Max tickets per user</label>
+            <input type="number" id="ev-max-per-user" placeholder="5" min="1" value="5"/>
+          </div>
+        </div>
+
+        <!-- Tags -->
+        <div class="form-section">
+          <div class="form-section-title">🏷 Tags</div>
+          <div class="form-group">
+            <label>Tags <span style="color:var(--text3);font-weight:400;text-transform:none;letter-spacing:0">(comma separated)</span></label>
+            <input type="text" id="ev-tags" placeholder="networking, cloud, devops"/>
+          </div>
+        </div>
+
+        <div style="display:flex;gap:0.75rem;justify-content:flex-end">
+          <a href="../index.html" class="btn btn-ghost">Cancel</a>
+          <button class="btn btn-ghost" onclick="saveDraft()">Save draft</button>
+          <button class="btn btn-primary" onclick="publishEvent()">Publish event →</button>
+        </div>
+      </div>
+
+      <!-- PREVIEW -->
+      <div>
+        <div style="font-size:0.75rem;color:var(--text3);text-transform:uppercase;letter-spacing:0.08em;margin-bottom:0.75rem">Live preview</div>
+        <div class="preview-card">
+          <div class="preview-hero" id="prev-emoji">📅</div>
+          <div class="preview-body">
+            <div style="margin-bottom:0.5rem">
+              <span class="badge badge-accent" id="prev-cat">category</span>
+            </div>
+            <div class="preview-title" id="prev-title">Your event title</div>
+            <div class="preview-meta">
+              <span id="prev-date">📅 Date &amp; time</span>
+              <span id="prev-loc">📍 Location</span>
+            </div>
+            <div class="divider"></div>
+            <div style="display:flex;justify-content:space-between;align-items:center">
+              <div style="font-family:var(--font-display);font-size:1.2rem;font-weight:700" id="prev-price">₹0</div>
+              <div style="font-size:0.75rem;color:var(--text3)" id="prev-spots">– spots</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="form-section" style="margin-top:1rem">
+          <div style="font-size:0.8rem;color:var(--text2);line-height:1.7">
+            <strong style="color:var(--text)">Tips for a great listing:</strong><br/>
+            ✓ Clear, specific title<br/>
+            ✓ Mention what attendees get<br/>
+            ✓ Include parking / transport info<br/>
+            ✓ Add your contact / social links in description
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="../js/app.js"></script>
+<script>
+const emojiMap = { tech:'💻', music:'🎵', food:'🍜', sports:'⚽', art:'🎨', other:'📌' };
+
+function updatePreview() {
+  const title = document.getElementById('ev-title').value;
+  const cat   = document.getElementById('ev-category').value;
+  const loc   = document.getElementById('ev-location').value;
+  const date  = document.getElementById('ev-date').value;
+  const price = document.getElementById('ev-price').value;
+  const spots = document.getElementById('ev-spots').value;
+
+  document.getElementById('prev-title').textContent  = title || 'Your event title';
+  document.getElementById('prev-title').style.color  = title ? 'var(--text)' : 'var(--text3)';
+  document.getElementById('prev-cat').textContent    = cat || 'category';
+  document.getElementById('prev-emoji').textContent  = emojiMap[cat] || '📅';
+  document.getElementById('prev-date').textContent   = date ? '📅 ' + formatDateTime(date) : '📅 Date & time';
+  document.getElementById('prev-loc').textContent    = loc  ? '📍 ' + loc : '📍 Location';
+  document.getElementById('prev-price').textContent  = !price || price==0 ? 'Free' : '₹' + price;
+  document.getElementById('prev-spots').textContent  = spots ? spots + ' spots' : '– spots';
+
+  const titleEl = document.getElementById('ev-title');
+  document.getElementById('title-count').textContent = `${titleEl.value.length} / 80`;
+}
+
+function descCount() {
+  const el = document.getElementById('ev-desc');
+  document.getElementById('desc-count').textContent = `${el.value.length} / 1000`;
+}
+
+function toggleFree() {
+  const isFree = document.getElementById('ev-free').checked;
+  const priceEl = document.getElementById('ev-price');
+  priceEl.value = isFree ? '0' : '';
+  priceEl.disabled = isFree;
+  updatePreview();
+}
+
+function validate() {
+  const fields = [
+    ['ev-title',    'Event title'],
+    ['ev-category', 'Category'],
+    ['ev-desc',     'Description'],
+    ['ev-date',     'Start date'],
+    ['ev-location', 'Location'],
+    ['ev-spots',    'Total spots'],
+  ];
+  for (const [id, name] of fields) {
+    if (!document.getElementById(id).value.trim()) {
+      toast(`${name} is required`, 'error');
+      document.getElementById(id).focus();
+      return false;
+    }
+  }
+  return true;
+}
+
+function buildPayload(status='published') {
+  const tags = document.getElementById('ev-tags').value
+    .split(',').map(t=>t.trim()).filter(Boolean);
+  return {
+    title:      document.getElementById('ev-title').value.trim(),
+    category:   document.getElementById('ev-category').value,
+    description:document.getElementById('ev-desc').value.trim(),
+    date:       document.getElementById('ev-date').value,
+    endDate:    document.getElementById('ev-end').value || null,
+    location:   document.getElementById('ev-location').value.trim(),
+    address:    document.getElementById('ev-address').value.trim(),
+    price:      parseFloat(document.getElementById('ev-price').value || 0),
+    spots:      parseInt(document.getElementById('ev-spots').value),
+    maxPerUser: parseInt(document.getElementById('ev-max-per-user').value || 5),
+    tags, status,
+  };
+}
+
+async function publishEvent() {
+  if (!Auth.isLoggedIn()) { toast('Please sign in first', 'info'); return; }
+  if (!validate()) return;
+  try {
+    await API.post('/events', buildPayload('published'));
+    toast('Event published! 🎉', 'success');
+    setTimeout(() => window.location.href='../index.html', 900);
+  } catch(e) {
+    toast(e.message || 'Could not publish', 'error');
+  }
+}
+
+async function saveDraft() {
+  if (!Auth.isLoggedIn()) { toast('Please sign in first', 'info'); return; }
+  if (!document.getElementById('ev-title').value) { toast('Please enter a title', 'error'); return; }
+  try {
+    await API.post('/events', buildPayload('draft'));
+    toast('Draft saved', 'success');
+  } catch {
+    toast('Draft saved locally (demo)', 'info');
+  }
+}
+</script>
+</body>
+</html>
